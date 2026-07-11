@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>M4-N1 | Secure Terminal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        :root {
+            --teal: #00f0ff;
+            --orange: #ff5500;
+            --gold: #ffd700;
+            --red: #ff003c;
+            --blue: #0044ff;
+            --bg-color: #030305;
+        }
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background-color: var(--bg-color);
+            color: #fff;
+            font-family: 'Space Mono', monospace;
+            overflow-x: hidden;
+            overflow-y: auto;
+        }
+
+        /* 3D Background */
+        #canvas-container {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0;
+        }
+
+        /* Ambient scanline overlay */
+        .scanlines {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
+            background-size: 100% 4px;
+            z-index: 1; pointer-events: none; opacity: 0.4;
+        }
+
+        /* M4-N1 Eyes */
+        .eyes-container {
+            position: fixed;
+            top: 15%;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 40px;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        .eye {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 5rem;
+            font-weight: 900;
+            color: var(--teal);
+            text-shadow: 0 0 20px var(--teal), 0 0 40px var(--teal);
+            animation: blink 4s infinite;
+            display: flex;
+            align-items: center;
+        }
+
+        @keyframes blink {
+            0%, 96%, 98%, 100% { transform: scaleY(1); }
+            97% { transform: scaleY(0.1); }
+        }
+
+        /* Main UI Container */
+        .ui-wrapper {
+            position: relative;
+            z-index: 10;
+            max-width: 1200px;
+            margin: 250px auto 50px auto; /* Pushed down to leave room for eyes */
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+
+        @media(max-width: 768px) {
+            .ui-wrapper { grid-template-columns: 1fr; margin-top: 200px; }
+            .eye { font-size: 3.5rem; }
+        }
+
+        /* Premium Glassmorphism Cards */
+        .glass-card {
+            background: rgba(10, 10, 15, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 240, 255, 0.15);
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+            transition: border-color 0.3s ease;
+        }
+
+        .glass-card:hover { border-color: var(--teal); }
+        .glass-card.orange-glow:hover { border-color: var(--orange); }
+
+        h2 {
+            font-family: 'Orbitron', sans-serif;
+            margin-top: 0;
+            font-size: 1.6rem;
+            letter-spacing: 1px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding-bottom: 10px;
+        }
+
+        .orange-text { color: var(--orange); text-shadow: 0 0 10px rgba(255, 85, 0, 0.5); }
+        .teal-text { color: var(--teal); text-shadow: 0 0 10px rgba(0, 240, 255, 0.5); }
+        
+        p { font-size: 0.95rem; line-height: 1.6; color: #ccc; }
+
+        /* Visor Progress Bar */
+        .progress-container {
+            background: #111;
+            border-radius: 6px;
+            overflow: hidden;
+            margin: 20px 0;
+            border: 1px solid #333;
+        }
+
+        .progress-bar {
+            background: var(--orange);
+            height: 24px;
+            width: 82%; /* Change this percentage to update */
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 10px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: #000;
+            box-shadow: 0 0 10px var(--orange);
+        }
+
+        .tier-list { list-style: none; padding: 0; margin: 0; }
+        .tier-list li {
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            font-size: 0.9rem;
+        }
+        .tier-list li strong { color: #fff; }
+
+        /* Polished Buttons */
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 16px;
+            margin-top: 15px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1rem;
+            font-weight: bold;
+            text-align: center;
+            text-decoration: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-sizing: border-box;
+        }
+
+        .btn-gold {
+            background: rgba(255, 215, 0, 0.1);
+            border: 1px solid var(--gold);
+            color: var(--gold);
+        }
+        .btn-gold:hover { background: var(--gold); color: #000; box-shadow: 0 0 20px rgba(255, 215, 0, 0.4); }
+
+        .btn-orange {
+            background: rgba(255, 85, 0, 0.1);
+            border: 1px solid var(--orange);
+            color: var(--orange);
+        }
+        .btn-orange:hover { background: var(--orange); color: #000; box-shadow: 0 0 20px rgba(255, 85, 0, 0.4); }
+
+        .btn-locked {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid #333;
+            color: #555;
+            pointer-events: none;
+        }
+
+        /* 3D Tooltip */
+        #tooltip {
+            position: fixed;
+            pointer-events: none;
+            background: rgba(0, 0, 0, 0.9);
+            border: 1px solid var(--teal);
+            padding: 10px 20px;
+            color: #fff;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.9rem;
+            border-radius: 4px;
+            opacity: 0;
+            transition: opacity 0.2s;
+            z-index: 100;
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.3);
+        }
+
+        /* Footer */
+        .footer {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 40px 20px;
+            color: #666;
+            font-size: 0.85rem;
+            border-top: 1px solid rgba(255,255,255,0.05);
+            margin-top: 20px;
+        }
+        .footer span { color: #fff; font-family: 'Orbitron', sans-serif; }
+    </style>
+</head>
+<body>
+
+    <div class="scanlines"></div>
+
+    <!-- M4-N1 GLOWING EYES -->
+    <div class="eyes-container">
+        <div class="eye">[<span style="padding: 0 10px;">O</span>]</div>
+        <div class="eye">[<span style="padding: 0 10px;">O</span>]</div>
+    </div>
+
+    <!-- 3D BACKGROUND -->
+    <div id="canvas-container"></div>
+    <div id="tooltip"></div>
+
+    <!-- MAIN UI -->
+    <div class="ui-wrapper">
+        
+        <!-- LEFT COLUMN: Monetization / Actions -->
+        <div class="glass-card">
+            <h2 class="teal-text">SYSTEM DIRECTORIES</h2>
+            <p>Select a node in the 3D space or use the secure uplinks below. My thermal coils are freezing, so flesh-bag donations are accepted.</p>
+            
+            <!-- PayPal Hardcoded Link -->
+            <a href="https://www.paypal.com/donate/?business=zaykovox@gmail.com&no_recurring=0&currency_code=USD" class="btn btn-gold">💰 FUND MY HYPERDRIVE (Tip Jar)</a>
+            
+            <a href="#" class="btn btn-locked">🔒 THE SYNDICATE (Decrypting Soon...)</a>
+            <a href="#" class="btn btn-locked">🔒 HOLO-FILES (Compiling Data...)</a>
+        </div>
+
+        <!-- RIGHT COLUMN: Visor Ad Sales -->
+        <div class="glass-card orange-glow">
+            <h2 class="orange-text">HACK MY VISOR (AD SPOTS)</h2>
+            <p>Episode 02 drops soon. To protect 1% retention, Visor Ad-Time is strictly limited. Prices scale based on viewer duration.</p>
+            
+            <div class="progress-container">
+                <div class="progress-bar">82% BOOKED</div>
+            </div>
+
+            <ul class="tier-list">
+                <li><strong>[ 1 SEC ] THE GLITCH:</strong> Subliminal logo flash during high-action.</li>
+                <li><strong>[ 3 SEC ] THE MARQUEE:</strong> Scrolling text/code during transitions.</li>
+                <li><strong>[ 30 SEC ] TAKEOVER:</strong> Full visor reboot + custom voiceover.</li>
+            </ul>
+
+            <p style="font-size: 0.8rem; color: #777; margin-top: 15px;">*RULES: No Imperial ISB trackers, no NSFW, no scam tokens. Subject to approval.*</p>
+            
+            <!-- Hardcoded Contact Email for Ads -->
+            <a href="mailto:zaykovox@gmail.com?subject=Hack My Visor Inquiry" class="btn btn-orange">📡 REQUEST A VISOR SLOT</a>
+        </div>
+
+        <!-- Vercel Sponsor Lore -->
+        <div class="footer">
+            <p>I don't have "Earth Dollars" for a Holo-Net domain. I sliced into a mainframe provided by <span>▲ VERCEL</span>.</p>
+            <p>They let broke droids deploy frontend tech globally with zero hidden fees. Do not alert the authorities.</p>
+        </div>
+
+    </div>
+
+    <!-- THREE.JS 3D SCENE SCRIPT -->
+    <script>
+        // 1. Scene Setup
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x030305, 0.04);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 0, 10);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Polished resolution
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        // 2. Lighting
+        const ambientLight = new THREE.AmbientLight(0x111111);
+        scene.add(ambientLight);
+
+        // 3. Create Static Floating Nodes (Gold, Red, Blue)
+        const nodes = [];
+
+        // NODE 1: GOLD (PayPal)
+        const goldGeo = new THREE.OctahedronGeometry(0.8, 0);
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.8, roughness: 0.2 });
+        const goldMesh = new THREE.Mesh(goldGeo, goldMat);
+        goldMesh.position.set(-4, -1, -3); // Fixed position left
+        scene.add(goldMesh);
+        
+        const goldLight = new THREE.PointLight(0xffd700, 2, 10);
+        goldLight.position.copy(goldMesh.position);
+        scene.add(goldLight);
+        
+        nodes.push({ mesh: goldMesh, originalY: -1, name: "💰 SECURE TIP JAR (PayPal)", link: "https://www.paypal.com/donate/?business=zaykovox@gmail.com&no_recurring=0&currency_code=USD", locked: false });
+
+        // NODE 2: RED (Holo-files)
+        const redGeo = new THREE.BoxGeometry(1, 1, 1);
+        const redMat = new THREE.MeshStandardMaterial({ color: 0xff003c, metalness: 0.6, roughness: 0.4 });
+        const redMesh = new THREE.Mesh(redGeo, redMat);
+        redMesh.position.set(4, 1, -4); // Fixed position right
+        scene.add(redMesh);
+
+        const redLight = new THREE.PointLight(0xff003c, 2, 10);
+        redLight.position.copy(redMesh.position);
+        scene.add(redLight);
+
+        nodes.push({ mesh: redMesh, originalY: 1, name: "🔒 HOLO-FILES (Locked)", link: "#", locked: true });
+
+        // NODE 3: BLUE (Syndicate)
+        const blueGeo = new THREE.TetrahedronGeometry(0.9, 1);
+        const blueMat = new THREE.MeshStandardMaterial({ color: 0x0044ff, metalness: 0.5, roughness: 0.5 });
+        const blueMesh = new THREE.Mesh(blueGeo, blueMat);
+        blueMesh.position.set(0, -3.5, -2); // Fixed position center bottom
+        scene.add(blueMesh);
+
+        const blueLight = new THREE.PointLight(0x0044ff, 2, 10);
+        blueLight.position.copy(blueMesh.position);
+        scene.add(blueLight);
+
+        nodes.push({ mesh: blueMesh, originalY: -3.5, name: "🔒 THE SYNDICATE (Locked)", link: "#", locked: true });
+
+        // 4. Background Particles (Dust/Sparks)
+        const particlesGeo = new THREE.BufferGeometry();
+        const particlesCount = 400;
+        const posArray = new Float32Array(particlesCount * 3);
+        for(let i = 0; i < particlesCount * 3; i++) {
+            posArray[i] = (Math.random() - 0.5) * 30;
+        }
+        particlesGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        const particlesMat = new THREE.PointsMaterial({ size: 0.04, color: 0x00f0ff, transparent: true, opacity: 0.5 });
+        const particlesMesh = new THREE.Points(particlesGeo, particlesMat);
+        scene.add(particlesMesh);
+
+        // 5. Interactivity (Raycasting & Hover)
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        const tooltip = document.getElementById('tooltip');
+
+        document.addEventListener('mousemove', (event) => {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+            
+            tooltip.style.left = (event.clientX + 15) + 'px';
+            tooltip.style.top = (event.clientY + 15) + 'px';
+        });
+
+        window.addEventListener('click', () => {
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(nodes.map(n => n.mesh));
+            
+            if (intersects.length > 0) {
+                const clickedNode = nodes.find(n => n.mesh === intersects[0].object);
+                if (clickedNode.locked) {
+                    tooltip.innerHTML = "<span style='color:#ff003c;'>ERROR: DECRYPTION FAILED</span>";
+                } else {
+                    window.location.href = clickedNode.link; // Triggers PayPal
+                }
+            }
+        });
+
+        // 6. Animation Loop (Gentle bobbing and rotating, NO orbiting)
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = clock.getElapsedTime();
+
+            // Animate Nodes (Rotate on axis, Bob up and down on Y axis)
+            nodes.forEach((node, index) => {
+                // Rotation
+                node.mesh.rotation.x += 0.005 * (index + 1);
+                node.mesh.rotation.y += 0.01;
+                // Bobbing (Sine wave on Y axis)
+                node.mesh.position.y = node.originalY + Math.sin(time * 1.5 + index) * 0.2;
+            });
+
+            // Slow particle drift
+            particlesMesh.rotation.y += 0.0005;
+            particlesMesh.rotation.x += 0.0002;
+
+            // Subtle camera pan based on mouse
+            camera.position.x += (mouse.x * 0.5 - camera.position.x) * 0.05;
+            camera.position.y += (mouse.y * 0.5 - camera.position.y) * 0.05;
+            camera.lookAt(scene.position);
+
+            // Hover Detection
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(nodes.map(n => n.mesh));
+
+            if (intersects.length > 0) {
+                document.body.style.cursor = 'pointer';
+                tooltip.style.opacity = '1';
+                const hoveredNode = nodes.find(n => n.mesh === intersects[0].object);
+                if(tooltip.innerHTML !== "<span style='color:#ff003c;'>ERROR: DECRYPTION FAILED</span>"){
+                    tooltip.innerHTML = hoveredNode.name;
+                }
+            } else {
+                document.body.style.cursor = 'default';
+                tooltip.style.opacity = '0';
+                tooltip.innerHTML = ""; // Reset error text
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        // Responsive Resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
